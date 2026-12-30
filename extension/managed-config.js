@@ -14,8 +14,14 @@ const MANAGED_LIST_KEYS = [
   'blockedSites', 'allowedSubdomains', 'allowedPaths',
   'keywordsAnywhere', 'keywordsSubstring', 'keywordsSearch', 'keywordsSoft',
   'keywordsFuzzy', 'fuzzyIgnoreWords',
-  'blocklistUrls', 'lockdownExtraSites', 'translationHosts', 'archiveOrgTerms'
+  'blocklistUrls', 'lockdownExtraSites', 'lockdownTriggers', 'translationHosts', 'archiveOrgTerms'
 ];
+
+// Single values (neither lists nor toggles).
+const MANAGED_VALUE_KEYS = ['lockdownMinutes', 'lockdownMessage'];
+const DEFAULT_LOCKDOWN_MINUTES = 30;
+const MAX_LOCKDOWN_MINUTES = 24 * 60;
+const MAX_LOCKDOWN_MESSAGE_LENGTH = 500;
 
 // Used when a toggle is absent from the managed configuration.
 const MANAGED_TOGGLE_DEFAULTS = {
@@ -383,6 +389,30 @@ function parseListUrl(entry) {
   }
 }
 
+/**
+ * Normalises a lockdown trigger: a piece of an address, matched without
+ * regard to case, scheme or a leading "www.". Returns null when too short to
+ * be meaningful.
+ */
+function parseLockdownTrigger(entry) {
+  if (typeof entry !== 'string') return null;
+  const t = stripScheme(entry.trim().toLowerCase());
+  return t.length >= 4 && !/\s/.test(t) ? t : null;
+}
+
+/** Lowercase URL text without scheme and leading "www.", for trigger matching. */
+function stripScheme(text) {
+  return String(text).replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^www\./, '');
+}
+
+/** Whole minutes between 1 and 24 hours, or null. */
+function parseLockdownMinutes(value) {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof n !== 'number' || !Number.isFinite(n)) return null;
+  const m = Math.round(n);
+  return m >= 1 && m <= MAX_LOCKDOWN_MINUTES ? m : null;
+}
+
 function addPathRule(map, host, path) {
   const prefixes = map.get(host);
   if (!prefixes) map.set(host, [path]);
@@ -398,13 +428,16 @@ function parseManagedConfig(raw) {
   const has = key => raw[key] !== undefined && raw[key] !== null;
 
   const cfg = {
-    present: MANAGED_LIST_KEYS.concat(Object.keys(MANAGED_TOGGLE_DEFAULTS)).some(has),
+    present: MANAGED_LIST_KEYS.concat(Object.keys(MANAGED_TOGGLE_DEFAULTS), MANAGED_VALUE_KEYS).some(has),
     blockedDomains: new Set(),
     blockedPaths: new Map(),      // host -> [path prefixes]
     allowedHosts: new Set(),      // exact hostnames
     allowedPaths: new Map(),      // host -> [path prefixes]
     lockdownDomains: new Set(),
     lockdownPaths: new Map(),
+    lockdownTriggers: [],         // normalised address pieces
+    lockdownMinutes: DEFAULT_LOCKDOWN_MINUTES,
+    lockdownMessage: '',
     translationHosts: new Set(),
     keywordsAnywhere: [],         // compiled keywords, whole words
     keywordsSubstring: [],        // compiled keywords, substrings
@@ -434,6 +467,24 @@ function parseManagedConfig(raw) {
   };
   parseSites('blockedSites', cfg.blockedDomains, cfg.blockedPaths);
   parseSites('lockdownExtraSites', cfg.lockdownDomains, cfg.lockdownPaths);
+
+  const triggers = new Set();
+  for (const item of toList(raw.lockdownTriggers)) {
+    const t = parseLockdownTrigger(item);
+    if (!t) { skip('lockdownTriggers'); continue; }
+    triggers.add(t);
+  }
+  cfg.lockdownTriggers = Array.from(triggers);
+
+  if (has('lockdownMinutes')) {
+    const m = parseLockdownMinutes(raw.lockdownMinutes);
+    if (m === null) skip('lockdownMinutes');
+    else cfg.lockdownMinutes = m;
+  }
+  if (has('lockdownMessage')) {
+    if (typeof raw.lockdownMessage !== 'string') skip('lockdownMessage');
+    else cfg.lockdownMessage = raw.lockdownMessage.trim().slice(0, MAX_LOCKDOWN_MESSAGE_LENGTH);
+  }
 
   // Exceptions: exact hostnames, and host/path prefixes.
   for (const item of toList(raw.allowedSubdomains)) {
@@ -505,6 +556,7 @@ function parseManagedConfig(raw) {
     fuzzyIgnoreWords: cfg.fuzzyIgnoreWords.size,
     blocklistUrls: cfg.blocklistUrls.length,
     lockdownExtraSites: cfg.lockdownDomains.size + pathRuleCount(cfg.lockdownPaths),
+    lockdownTriggers: cfg.lockdownTriggers.length,
     translationHosts: cfg.translationHosts.size,
     archiveOrgTerms: cfg.archiveOrgTerms.length
   };

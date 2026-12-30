@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pause</title>
+  <style>
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: #1C1D1F;
+      color: #D9DADC;
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+      padding: 48px 24px;
+    }
+    main {
+      max-width: 560px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 40px;
+    }
+    #message {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.5;
+      color: #ECEDEF;
+      white-space: pre-line;
+    }
+    .breath {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+    .stage {
+      width: 220px;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #circle {
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 45%, #5E8C7A 0%, #3E6657 70%, #33554A 100%);
+      transform: scale(0.55);
+      transition-property: transform;
+      transition-timing-function: ease-in-out;
+    }
+    #circle.in { transform: scale(1); }
+    #cue {
+      margin: 0;
+      font-size: 17px;
+      min-height: 1.4em;
+      color: #B9BBBE;
+    }
+    .steps h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #ECEDEF;
+    }
+    .steps ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 16px;
+      color: #B9BBBE;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #circle { transition: none; transform: scale(0.8); }
+      #circle.in { transform: scale(0.8); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p id="message"></p>
+    <section class="breath" aria-label="Breathing">
+      <div class="stage"><div id="circle"></div></div>
+      <p id="cue" aria-live="polite"></p>
+    </section>
+    <section class="steps">
+      <h2>Then</h2>
+      <ul>
+        <li>Stand up and leave the room</li>
+        <li>Drink a glass of water</li>
+        <li>Step outside or take a short walk</li>
+        <li>Or ten squats, right where you are</li>
+      </ul>
+    </section>
+  </main>
+  <script src="pause.js"></script>
+</body>
+</html>

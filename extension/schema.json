@@ -67,6 +67,22 @@
       "type": "array",
       "items": { "type": "string" }
     },
+    "lockdownTriggers": {
+      "title": "Lockdown triggers",
+      "description": "Pieces of an address (scheme, letter case and a leading www. ignored). Opening a matching page starts lockdown at once and shows the pause page instead.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "lockdownMinutes": {
+      "title": "Lockdown duration",
+      "description": "How long a lockdown lasts, in minutes (1 to 1440). Applies to lockdowns from triggers and from rapid blocks. Default 30.",
+      "type": "integer"
+    },
+    "lockdownMessage": {
+      "title": "Pause page message",
+      "description": "Text shown at the top of the pause page, up to 500 characters.",
+      "type": "string"
+    },
     "translationHosts": {
       "title": "Translation hosts",
       "description": "Hosts (and their subdomains) where keywordsSearch is also matched against the URL fragment and every query parameter. Leave unset to use the built-in list.",
