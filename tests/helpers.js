@@ -16,6 +16,7 @@ const SAMPLE_POLICY = require('./fixtures/sample-policy.json');
 function loadBackground(policy = SAMPLE_POLICY) {
   const removed = [];
   const scrubbed = [];
+  const updated = [];
   const generic = new Proxy(function () {}, {
     get: (t, p) => (p === 'then' ? undefined : generic),
     apply: () => Promise.resolve({})
@@ -24,9 +25,16 @@ function loadBackground(policy = SAMPLE_POLICY) {
     get: (t, p) => {
       if (p === 'tabs') {
         return new Proxy({}, {
-          get: (_, q) => q === 'remove'
-            ? (id) => { removed.push(id); return Promise.resolve(); }
-            : generic[q]
+          get: (_, q) => {
+            if (q === 'remove') return (id) => { removed.push(id); return Promise.resolve(); };
+            if (q === 'update') return (id, props) => { updated.push({ id, ...props }); return Promise.resolve({}); };
+            return generic[q];
+          }
+        });
+      }
+      if (p === 'runtime') {
+        return new Proxy({}, {
+          get: (_, q) => q === 'getURL' ? (f) => `chrome-extension://test/${f}` : generic[q]
         });
       }
       if (p === 'history') {
@@ -41,7 +49,7 @@ function loadBackground(policy = SAMPLE_POLICY) {
   ctx.__policy = policy;
   vm.runInContext('config = parseManagedConfig(__policy); spiralEvents = []; lockdownExpiresAt = 0;', ctx);
   const run = (code) => vm.runInContext(code, ctx);
-  return { ctx, run, removed, scrubbed };
+  return { ctx, run, removed, scrubbed, updated };
 }
 
 /** Loads managed-config.js on its own. */

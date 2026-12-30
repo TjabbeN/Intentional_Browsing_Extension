@@ -53,9 +53,11 @@ list at any time. It applies immediately and can't be removed from the popup.
 maths or typing puzzle instead of closing the tab.
 
 **Spiral lockdown.** Several blocks in quick succession (tab closes, wrong
-puzzle answers) start a 30-minute lockdown. During lockdown soft triggers
-close the tab, and extra lockdown-only sites are blocked too. Lockdown is
-silent: nothing shows when it starts or how long it lasts.
+puzzle answers) start a lockdown, 30 minutes unless `lockdownMinutes` says
+otherwise. During lockdown soft triggers close the tab, and extra
+lockdown-only sites are blocked too. This lockdown is silent: nothing shows
+when it starts or how long it lasts. Lockdown can also be started on purpose
+through `lockdownTriggers`, which shows the pause page.
 
 **Optional protections (managed).**
 - Close incognito tabs.
@@ -64,6 +66,9 @@ silent: nothing shows when it starts or how long it lasts.
 - Close flagged archive.org items.
 - Check pages by their adult-content labels, tab title and description.
 - Close pages whose address names a blocked site.
+- Start lockdown on purpose by opening a chosen address, such as the page a
+  keyboard help key opens. A pause page then guides two minutes of slow
+  breathing and suggests getting up.
 
 When no managed configuration is present, only the delay sites and the sites
 added in the popup are active. The popup then shows "No managed configuration
@@ -89,6 +94,9 @@ Changes apply immediately, without a browser restart.
 | `fuzzyIgnoreWords` | array | Real words that `keywordsFuzzy` must never match because they are a typo away from a keyword. | `["exampleword"]` |
 | `blocklistUrls` | array | URLs of plain-text domain lists. `#` and `!` start comments; `0.0.0.0 host` lines and `*.` prefixes are understood. | `["https://lists.example.com/domains.txt"]` |
 | `lockdownExtraSites` | array | Same format as `blockedSites`, blocked only during lockdown. | `["search.example.com"]` |
+| `lockdownTriggers` | array | Pieces of an address that start lockdown at once when opened, for example the page a help key opens. The tab shows the pause page instead. Scheme, letter case and a leading `www.` are ignored. | `["example.com/lock-now"]` |
+| `lockdownMinutes` | integer | How long a lockdown lasts, 1 to 1440 minutes. Applies to lockdowns from triggers and from rapid blocks. A trigger extends a running lockdown but never shortens it. Default `30`. | `45` |
+| `lockdownMessage` | string | Text at the top of the pause page, up to 500 characters. Default "Time for a pause." | `"Time for a pause."` |
 | `translationHosts` | array | Hosts where `keywordsSearch` also scans the URL fragment and every parameter. Unset means the built-in list of common translation sites. | `["translate.example.com"]` |
 | `archiveOrgTerms` | array | With `archiveOrgCheck`: substrings looked for in an archive.org item's title, subject, description, collection, creator and keywords. | `["exampleterm"]` |
 | `closeIncognitoTabs` | boolean | Close incognito tabs. The extension must be allowed in incognito. Default `false`. | `true` |

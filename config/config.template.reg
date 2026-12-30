@@ -27,6 +27,9 @@ Windows Registry Editor Version 5.00
 "archiveOrgCheck"=dword:00000000
 "pageCheck"=dword:00000000
 "mentionCheck"=dword:00000000
+; Lockdown length in minutes (hexadecimal dword; 0000001e = 30).
+"lockdownMinutes"=dword:0000001e
+"lockdownMessage"="Time for a pause."
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Vivaldi\3rdparty\extensions\<EXTENSION-ID>\policy\blockedSites]
 "1"="example.com"
@@ -62,6 +65,11 @@ Windows Registry Editor Version 5.00
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Vivaldi\3rdparty\extensions\<EXTENSION-ID>\policy\lockdownExtraSites]
 "1"="search.example.com"
+
+; Example: the pages the Windows F1 help key opens.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Vivaldi\3rdparty\extensions\<EXTENSION-ID>\policy\lockdownTriggers]
+"1"="go.microsoft.com/fwlink/?LinkId=2171120"
+"2"="ocid=HelpPane"
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Vivaldi\3rdparty\extensions\<EXTENSION-ID>\policy\translationHosts]
 "1"="translate.example.com"

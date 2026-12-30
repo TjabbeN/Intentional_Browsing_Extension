@@ -600,12 +600,15 @@ function unwrapChain(rawUrl) {
 
 // ─── Spiral detection and lockdown ──────────────────────────────────────────
 // Blocks that come in a rapid burst (tab closes, wrong puzzle answers) engage
-// a 30-minute lockdown. During lockdown soft triggers close the tab instead
-// of showing a puzzle, and lockdownExtraSites are closed as well. Lockdown is
-// silent: nothing shows when it starts or how long it lasts.
+// a lockdown of lockdownMinutes (default 30). During lockdown soft triggers
+// close the tab instead of showing a puzzle, and lockdownExtraSites are
+// closed as well. Lockdown is silent: nothing shows how long it lasts.
+//
+// Opening an address listed in lockdownTriggers starts lockdown at once, as
+// a deliberate choice, and replaces the tab with the pause page. A trigger
+// can extend a running lockdown but never shortens it.
 const SPIRAL_WINDOW_MS = 10 * 60 * 1000;
 const SPIRAL_THRESHOLD = 3.0;
-const LOCKDOWN_DURATION_MS = 30 * 60 * 1000;
 const POINTS_HARD_CLOSE = 1.0;
 const POINTS_WRONG_PUZZLE = 0.5;
 
@@ -627,6 +630,47 @@ function isLockdownActive() {
   return Date.now() < lockdownExpiresAt;
 }
 
+function lockdownDurationMs() {
+  return config.lockdownMinutes * 60 * 1000;
+}
+
+/** Starts lockdown now. A running lockdown is extended, never shortened. */
+function startLockdownNow() {
+  lockdownExpiresAt = Math.max(lockdownExpiresAt, Date.now() + lockdownDurationMs());
+  spiralEvents = [];
+  saveSpiralState();
+  debug('Lockdown (trigger) until', new Date(lockdownExpiresAt).toISOString());
+}
+
+/**
+ * True when a tab URL contains one of the lockdownTriggers. A trigger must
+ * not be followed directly by a letter or digit, so a longer number or word
+ * that merely starts with it does not count.
+ */
+function isLockdownTrigger(rawUrl) {
+  if (!config.lockdownTriggers.length || typeof rawUrl !== 'string') return false;
+  if (!/^https?:\/\//i.test(rawUrl)) return false;
+  const text = stripScheme(rawUrl.toLowerCase());
+  return config.lockdownTriggers.some(t => {
+    for (let i = text.indexOf(t); i !== -1; i = text.indexOf(t, i + 1)) {
+      const next = text.charAt(i + t.length);
+      if (!/[a-z0-9]/.test(next)) return true;
+    }
+    return false;
+  });
+}
+
+const PAUSE_PAGE = 'pause.html';
+
+/** Starts lockdown and shows the pause page when the URL is a trigger. */
+function enforceLockdownTrigger(tabId, rawUrl) {
+  if (!isLockdownTrigger(rawUrl)) return false;
+  startLockdownNow();
+  if (config.scrubHistory) chrome.history.deleteUrl({ url: rawUrl }).catch(() => {});
+  chrome.tabs.update(tabId, { url: chrome.runtime.getURL(PAUSE_PAGE) }).catch(() => {});
+  return true;
+}
+
 function recordSpiralEvent(points) {
   // Blocks during lockdown don't count, so lockdown cannot extend itself.
   if (isLockdownActive()) return;
@@ -635,7 +679,7 @@ function recordSpiralEvent(points) {
   spiralEvents.push({ t: now, p: points });
   const total = spiralEvents.reduce((s, e) => s + e.p, 0);
   if (total >= SPIRAL_THRESHOLD) {
-    lockdownExpiresAt = now + LOCKDOWN_DURATION_MS;
+    lockdownExpiresAt = now + lockdownDurationMs();
     spiralEvents = [];
     debug('Lockdown until', new Date(lockdownExpiresAt).toISOString());
   }
@@ -975,6 +1019,10 @@ async function handleTabUpdated(tabId, changeInfo, tab) {
     removeTab(tabId);
     return;
   }
+  // A lockdown trigger is acted on before any other check: it replaces the
+  // tab with the pause page instead of closing it.
+  const navigatedUrl = changeInfo.url || (changeInfo.status === 'complete' ? tab.url : '');
+  if (navigatedUrl && enforceLockdownTrigger(tabId, navigatedUrl)) return;
   // Titles arrive separately from URL changes, and change again in
   // single-page apps.
   if (changeInfo.title && enforcePageTitle(tabId, tab.url, changeInfo.title)) return;
@@ -1060,6 +1108,9 @@ const MESSAGE_HANDLERS = {
     if (sender.tab && sender.frameId === 0) enforcePageSignals(sender.tab, request.signals);
     return {};
   },
+
+  // Asked by the pause page.
+  getPauseSettings: () => ({ message: config.lockdownMessage }),
 
   spiralEvent: (request) => {
     if (request.kind === 'wrongPuzzle') recordSpiralEvent(POINTS_WRONG_PUZZLE);
